@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>System Settings</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <a href="index.html" class="back-link">← Back</a>
+            <h1>System Settings</h1>
+        </header>
+
+        <!-- System Information -->
+        <div class="form-group">
+            <h2>System Information</h2>
+            <p><strong>Current Version:</strong> <span id="currentVersion">Loading...</span></p>
+            <p><strong>Device:</strong> Raspberry Pi Zero 2 W</p>
+            <p><strong>Memory:</strong> 512 MB</p>
+        </div>
+
+        <!-- Firmware Update -->
+        <div class="form-group">
+            <h2>Firmware Update</h2>
+            <p>Keep your device up-to-date with the latest features and bug fixes.</p>
+
+            <div style="margin: 20px 0;">
+                <button onclick="checkForUpdates()" class="btn-primary" id="checkBtn">
+                    Check for Updates
+                </button>
+            </div>
+
+            <div id="updateStatus" style="display: none; padding: 15px; border-radius: 8px; margin: 15px 0;">
+                <p id="updateMessage"></p>
+                <div id="updateActions" style="display: none; margin-top: 15px;">
+                    <button onclick="downloadUpdate()" class="btn-primary" id="downloadBtn">
+                        Download Update
+                    </button>
+                    <button onclick="installUpdate()" class="btn-secondary" id="installBtn" style="display: none;">
+                        Install Update & Reboot
+                    </button>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label for="updateUrl">Custom Update URL (Advanced)</label>
+                <input type="url" id="updateUrl" placeholder="https://example.com/kernel8.img">
+                <small>Leave empty to use default GitHub releases</small>
+            </div>
+        </div>
+
+        <!-- Factory Reset -->
+        <div class="form-group">
+            <h2 style="color: #f44336;">Danger Zone</h2>
+            <p>Reset device to factory settings. This will erase all configuration.</p>
+            <button onclick="factoryReset()" class="btn-danger">
+                Factory Reset
+            </button>
+        </div>
+
+        <!-- Reboot -->
+        <div class="form-group">
+            <button onclick="rebootDevice()" class="btn-secondary">
+                Reboot Device
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Load current version
+        async function loadSystemInfo() {
+            try {
+                const res = await fetch('/api/update/check');
+                const data = await res.json();
+                document.getElementById('currentVersion').textContent = data.current_version;
+            } catch (e) {
+                document.getElementById('currentVersion').textContent = 'Unknown';
+            }
+        }
+
+        // Check for updates
+        async function checkForUpdates() {
+            const btn = document.getElementById('checkBtn');
+            const status = document.getElementById('updateStatus');
+            const message = document.getElementById('updateMessage');
+            const actions = document.getElementById('updateActions');
+
+            btn.disabled = true;
+            btn.textContent = 'Checking...';
+
+            try {
+                const res = await fetch('/api/update/check');
+                const data = await res.json();
+
+                status.style.display = 'block';
+
+                if (data.update_available) {
+                    status.style.backgroundColor = '#e3f2fd';
+                    status.style.border = '2px solid #2196f3';
+                    message.innerHTML = `<strong>✓ Update Available!</strong><br>New version ready to download.`;
+                    actions.style.display = 'block';
+                } else {
+                    status.style.backgroundColor = '#e8f5e9';
+                    status.style.border = '2px solid #4caf50';
+                    message.innerHTML = `<strong>✓ You're up to date!</strong><br>Version ${data.current_version} is the latest.`;
+                    actions.style.display = 'none';
+                }
+            } catch (e) {
+                status.style.display = 'block';
+                status.style.backgroundColor = '#ffebee';
+                status.style.border = '2px solid #f44336';
+                message.textContent = '❌ Failed to check for updates. Please try again.';
+                actions.style.display = 'none';
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Check for Updates';
+        }
+
+        // Download update
+        async function downloadUpdate() {
+            const btn = document.getElementById('downloadBtn');
+            const installBtn = document.getElementById('installBtn');
+            const message = document.getElementById('updateMessage');
+            const updateUrl = document.getElementById('updateUrl').value;
+
+            btn.disabled = true;
+            btn.textContent = 'Downloading...';
+            message.innerHTML = '<strong>⏳ Downloading update...</strong><br>This may take a few minutes.';
+
+            try {
+                const url = updateUrl || '/api/update/download';
+                const res = await fetch(url, { method: 'POST' });
+                const data = await res.json();
+
+                if (data.success) {
+                    message.innerHTML = '<strong>✓ Download Complete!</strong><br>Update is ready to install.';
+                    installBtn.style.display = 'inline-block';
+                } else {
+                    message.innerHTML = `<strong>❌ Download Failed</strong><br>${data.message}`;
+                }
+            } catch (e) {
+                message.innerHTML = '<strong>❌ Download Error</strong><br>Please check your internet connection.';
+            }
+
+            btn.disabled = false;
+            btn.textContent = 'Download Update';
+        }
+
+        // Install update
+        async function installUpdate() {
+            if (!confirm('This will install the update and reboot the device. Continue?')) {
+                return;
+            }
+
+            const btn = document.getElementById('installBtn');
+            const message = document.getElementById('updateMessage');
+
+            btn.disabled = true;
+            btn.textContent = 'Installing...';
+            message.innerHTML = '<strong>⏳ Installing update...</strong><br>Do not power off the device!';
+
+            try {
+                const res = await fetch('/api/update/install', { method: 'POST' });
+                const data = await res.json();
+
+                if (data.success) {
+                    message.innerHTML = '<strong>✓ Update Installed!</strong><br>Rebooting in 3 seconds...';
+                    setTimeout(() => {
+                        window.location.href = '/';
+                    }, 3000);
+                } else {
+                    message.innerHTML = `<strong>❌ Installation Failed</strong><br>${data.message}`;
+                    btn.disabled = false;
+                    btn.textContent = 'Install Update & Reboot';
+                }
+            } catch (e) {
+                message.innerHTML = '<strong>❌ Installation Error</strong><br>Please try again or contact support.';
+                btn.disabled = false;
+                btn.textContent = 'Install Update & Reboot';
+            }
+        }
+
+        // Factory reset
+        function factoryReset() {
+            if (!confirm('WARNING: This will erase all settings and return to factory defaults. Continue?')) {
+                return;
+            }
+            if (!confirm('Are you ABSOLUTELY sure? This cannot be undone!')) {
+                return;
+            }
+
+            // Create factory_reset.txt file
+            alert('Factory reset will be performed on next reboot. Rebooting now...');
+            fetch('/save', { method: 'POST', body: 'factory_reset=true' });
+            setTimeout(() => window.location.href = '/', 2000);
+        }
+
+        // Reboot device
+        function rebootDevice() {
+            if (!confirm('Reboot the device now?')) {
+                return;
+            }
+            fetch('/save', { method: 'POST', body: 'reboot=true' });
+            alert('Rebooting... Please wait 30 seconds.');
+        }
+
+        // Load on page load
+        document.addEventListener('DOMContentLoaded', loadSystemInfo);
+    </script>
+</body>
+
+</html>

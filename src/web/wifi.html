@@ -51,6 +51,10 @@
                     <option value="1920x1080">1920x1080 (Full HD 1080p)</option>
                     <option value="custom">Custom Resolution</option>
                 </select>
+                <button type="button" onclick="autoDetectDisplay()" style="margin-top: 10px;" class="btn-secondary">
+                    🔍 Auto-Detect Display
+                </button>
+                <small id="detectStatus" style="display: block; margin-top: 5px;"></small>
             </div>
 
             <div class="form-group" id="customResGroup" style="display: none;">

@@ -1,4 +1,5 @@
 #include "config_manager.h"
+#include "config_backup.h"
 #include "../platform/logger.h"
 #include "../fs/fs_manager.h"
 #include <circle/util.h>
@@ -68,6 +69,13 @@ bool CConfigManager::Load(const char *pPath)
 
 bool CConfigManager::Save(const char *pPath)
 {
+    // Create backup before saving
+    CConfigBackup backup;
+    if (backup.BackupExists(pPath)) {
+        LOG_INFO("Previous backup exists, will be overwritten");
+    }
+    backup.CreateBackup(pPath);
+    
     char *pBuf = new char[4096];
     sprintf(pBuf, "SSID=%s\nPASSWORD=%s\nPLAYLIST_URL=%s\nHOSTNAME=%s\nINTERVAL=%u\nWIDTH=%u\nHEIGHT=%u\n", 
             m_SSID, m_Password, m_PlaylistUrl, m_Hostname, m_nInterval, m_nWidth, m_nHeight);
@@ -75,6 +83,12 @@ bool CConfigManager::Save(const char *pPath)
     CFSManager fs;
     bool bResult = fs.WriteFile(pPath, pBuf, strlen(pBuf));
     delete[] pBuf;
+    
+    if (!bResult) {
+        LOG_ERROR("Failed to save config, attempting to restore backup");
+        backup.RestoreBackup(pPath);
+    }
+    
     return bResult;
 }
 

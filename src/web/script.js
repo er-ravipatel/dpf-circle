@@ -101,6 +101,58 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 
+// Auto-Detect Display
+async function autoDetectDisplay() {
+    const statusEl = document.getElementById('detectStatus');
+    const widthInput = document.getElementById('width');
+    const heightInput = document.getElementById('height');
+    const presetSelect = document.getElementById('resPreset');
+
+    statusEl.textContent = 'Detecting display...';
+    statusEl.style.color = '#666';
+
+    try {
+        const res = await fetch('/api/detect_display');
+        const data = await res.json();
+
+        if (data.success && data.preferred) {
+            const width = data.preferred.width;
+            const height = data.preferred.height;
+
+            // Check if it matches a preset
+            const presetValue = `${width}x${height}`;
+            let foundPreset = false;
+
+            for (let option of presetSelect.options) {
+                if (option.value === presetValue) {
+                    presetSelect.value = presetValue;
+                    foundPreset = true;
+                    break;
+                }
+            }
+
+            if (!foundPreset) {
+                // Use custom
+                presetSelect.value = 'custom';
+                widthInput.value = width;
+                heightInput.value = height;
+                document.getElementById('customResGroup').style.display = 'block';
+            }
+
+            updateResolution();
+            statusEl.textContent = `✓ Detected: ${width}x${height}`;
+            statusEl.style.color = '#4caf50';
+        } else {
+            statusEl.textContent = '⚠️ Auto-detection failed. Using fallback presets.';
+            statusEl.style.color = '#ff9800';
+        }
+    } catch (e) {
+        statusEl.textContent = '❌ Detection error. Please select manually.';
+        statusEl.style.color = '#f44336';
+        console.error(e);
+    }
+}
+
 // Photo Gallery Functions
 function reboot() {
     if (confirm("Are you sure you want to reboot?")) {

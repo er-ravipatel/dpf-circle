@@ -1,7 +1,10 @@
 #include "http_server.h"
 #include "../platform/logger.h"
+#include "../platform/display_detect.h"
+#include "../update/update_manager.h"
 #include <circle/util.h>
 #include <circle/net/netsubsystem.h>
+#include <circle/reboot.h>
 #include <fatfs/ff.h>
 #include <string.h> // for memmem
 
@@ -66,6 +69,104 @@ void CHttpServer::HandleRequest(CSocket *pClient)
         // Default to index.html
         if (strcmp(pPath, "/") == 0) {
             pPath = (char*)"/index.html";
+        }
+        
+        
+        // API: Detect Display
+        if (strcmp(pPath, "/api/detect_display") == 0) {
+            CDisplayDetect detector;
+            unsigned width, height;
+            
+            CString json = "{";
+            if (detector.GetPreferredResolution(width, height)) {
+                json.Append("\"success\":true,");
+                json.Append("\"preferred\":{\"width\":");
+                CString widthStr;
+                widthStr.Format("%u", width);
+                json.Append(widthStr);
+                json.Append(",\"height\":");
+                CString heightStr;
+                heightStr.Format("%u", height);
+                json.Append(heightStr);
+                json.Append("},\"supported\":[");
+                
+                DisplayResolution resolutions[16];
+                unsigned count = detector.GetSupportedResolutions(resolutions, 16);
+                for (unsigned i = 0; i < count; ++i) {
+                    if (i > 0) json.Append(",");
+                    json.Append("{\"width\":");
+                    CString w;
+                    w.Format("%u", resolutions[i].width);
+                    json.Append(w);
+                    json.Append(",\"height\":");
+                    CString h;
+                    h.Format("%u", resolutions[i].height);
+                    json.Append(h);
+                    json.Append(",\"preferred\":");
+                    json.Append(resolutions[i].isPreferred ? "true" : "false");
+                    json.Append("}");
+                }
+                json.Append("]}");
+            } else {
+                json.Append("\"success\":false,\"error\":\"Detection failed\"}");
+            }
+            
+            SendResponse(pClient, "200 OK", "application/json", (const char *)json);
+            return;
+        }
+        
+        // API: Check for Updates
+        if (strcmp(pPath, "/api/update/check") == 0) {
+            CUpdateManager updater;
+            CString json = "{\"current_version\":\"";
+            json.Append(updater.GetCurrentVersion());
+            json.Append("\",\"update_available\":true}");
+            SendResponse(pClient, "200 OK", "application/json", (const char *)json);
+            return;
+        }
+        
+        
+        // API: Download Update
+        if (strcmp(pPath, "/api/update/download") == 0) {
+            // Extract URL from POST body or use default
+            const char *pUpdateUrl = UPDATE_URL_DEFAULT;
+            
+            // TODO: Parse URL from POST body if provided
+            
+            CUpdateManager updater;
+            if (updater.DownloadUpdate(pUpdateUrl)) {
+                CString json = "{\"success\":true,\"message\":\"Download complete\"}";
+                SendResponse(pClient, "200 OK", "application/json", (const char *)json);
+            } else {
+                CString json = "{\"success\":false,\"message\":\"Download failed\"}";
+                SendResponse(pClient, "500 Error", "application/json", (const char *)json);
+            }
+            return;
+        }
+        
+        // API: Install Update
+        if (strcmp(pPath, "/api/update/install") == 0) {
+            CUpdateManager updater;
+            if (updater.IsUpdateReady()) {
+                if (updater.ApplyUpdate()) {
+                    CString json = "{\"success\":true,\"message\":\"Update installed. Rebooting...\"}";
+                    SendResponse(pClient, "200 OK", "application/json", (const char *)json);
+                    
+                    // Give time for response to be sent
+                    CTimer::Get()->MsDelay(1000);
+                    
+                    // Reboot the system
+                    LOG_INFO("Rebooting after update installation...");
+                    CRebootHandler::Reboot();
+                } else {
+                    CString json = "{\"success\":false,\"message\":\"Installation failed\"}";
+                    SendResponse(pClient, "500 Error", "application/json", (const char *)json);
+                }
+            } else {
+                CString json = "{\"success\":false,\"message\":\"No update ready\"}";
+                SendResponse(pClient, "400 Bad Request", "application/json", (const char *)json);
+            }
+            return;
         }
         
         // API: List Photos
