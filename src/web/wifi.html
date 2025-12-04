@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Device Setup</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <a href="index.html" class="back-link">← Back</a>
+            <h1>Device Setup</h1>
+        </header>
+
+        <form id="setupForm" action="/save" method="POST" onsubmit="return validateForm()">
+            <div class="form-group">
+                <label for="ssid">Wi-Fi Network Name (SSID)</label>
+                <input type="text" id="ssid" name="ssid" placeholder="e.g. MyHomeNetwork" required>
+            </div>
+
+            <div class="form-group">
+                <label for="pass">Wi-Fi Password</label>
+                <input type="password" id="pass" name="pass" placeholder="Leave empty if open">
+            </div>
+
+            <div class="form-group">
+                <label for="hostname">Device Hostname</label>
+                <input type="text" id="hostname" name="hostname" placeholder="e.g. dpf-livingroom">
+                <small>Access via http://hostname.local</small>
+            </div>
+
+            <div class="form-group">
+                <label for="url">Playlist URL (JSON)</label>
+                <input type="url" id="url" name="url" placeholder="http://example.com/playlist.json">
+            </div>
+
+            <div class="form-group">
+                <label for="interval">Slideshow Interval (Seconds)</label>
+                <input type="number" id="interval" name="interval" value="10" min="3">
+            </div>
+
+            <div class="form-group">
+                <label for="resPreset">Screen Resolution</label>
+                <select id="resPreset" onchange="updateResolution()">
+                    <option value="800x480">800x480 (Default - Small Display)</option>
+                    <option value="1024x600">1024x600 (7" Display)</option>
+                    <option value="1280x720">1280x720 (HD 720p)</option>
+                    <option value="1920x1080">1920x1080 (Full HD 1080p)</option>
+                    <option value="custom">Custom Resolution</option>
+                </select>
+            </div>
+
+            <div class="form-group" id="customResGroup" style="display: none;">
+                <label>Custom Resolution</label>
+                <div style="display: flex; gap: 10px; align-items: center;">
+                    <input type="number" id="width" name="width" placeholder="Width" value="800" min="320" max="1920"
+                        style="flex: 1;">
+                    <span>x</span>
+                    <input type="number" id="height" name="height" placeholder="Height" value="480" min="240" max="1080"
+                        style="flex: 1;">
+                </div>
+                <small id="resolutionInfo" style="display: block; margin-top: 5px;">
+                    Aspect Ratio: 16:10 | Memory: ~1.5 MB
+                </small>
+                <small id="resolutionWarning" style="display: none; color: #ff6b6b; margin-top: 5px;"></small>
+            </div>
+
+            <div class="action-area">
+                <button type="submit" class="btn-primary">Save & Restart</button>
+            </div>
+        </form>
+    </div>
+    <script src="script.js"></script>
+</body>
+
+</html>

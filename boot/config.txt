@@ -1,0 +1,13 @@
+# 64-bit mode
+arm_64bit=1
+
+# Framebuffer settings
+# Resolution is configured via web interface (stored in /dpf.cfg)
+# Circle will use the resolution specified by CScreenDevice constructor
+framebuffer_depth=32
+
+# UART settings for logging
+enable_uart=1
+
+# Disable rainbow splash
+disable_splash=1
